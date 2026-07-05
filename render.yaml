@@ -1,0 +1,48 @@
+# Render blueprint — the Veil backend (relayer + two note-discovery indexers).
+# Connect this repo as a Blueprint in Render, or `render blueprint launch`.
+# NOTE: set RELAYER_SECRET_KEY in the Render dashboard (it is sync:false — never in the repo).
+services:
+  # --- Relayer: gasless /relay + CAP-0033 /sponsor. Docker image bundles the Stellar CLI. ---
+  - type: web
+    name: veil-relayer
+    runtime: docker
+    dockerfilePath: deploy/Dockerfile.relayer
+    dockerContext: .
+    autoDeploy: true
+    envVars:
+      - key: SOURCE
+        value: veil-mainnet
+      - key: NETWORK
+        value: mainnet
+      - key: RPC
+        value: https://mainnet.sorobanrpc.com
+      - key: VAULTS
+        value: CCNKEPPTEBDC2JKVFZIR5EBGISXWUKW7BWLOVZOCT236WP7W6G36BZD2,CANNERRPWTOQCGSLQKNP7RKQGK7ILFKFVKTNZ4HFOKUCKTET5HCXX2HS
+      - key: RELAYER_SECRET_KEY   # <-- YOU set this in the Render dashboard (a real S... mainnet secret)
+        sync: false
+
+  # --- XLM note indexer ---
+  - type: web
+    name: veil-indexer-xlm
+    runtime: node
+    rootDir: client
+    autoDeploy: true
+    buildCommand: npm install
+    startCommand: node indexer.js
+    healthCheckPath: /events
+    envVars:
+      - key: CONTRACT
+        value: CCNKEPPTEBDC2JKVFZIR5EBGISXWUKW7BWLOVZOCT236WP7W6G36BZD2
+
+  # --- USDC note indexer ---
+  - type: web
+    name: veil-indexer-usdc
+    runtime: node
+    rootDir: client
+    autoDeploy: true
+    buildCommand: npm install
+    startCommand: node indexer.js
+    healthCheckPath: /events
+    envVars:
+      - key: CONTRACT
+        value: CANNERRPWTOQCGSLQKNP7RKQGK7ILFKFVKTNZ4HFOKUCKTET5HCXX2HS
