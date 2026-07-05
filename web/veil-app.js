@@ -4,15 +4,17 @@ import { makeNoteCrypto } from './veil-crypto-core.mjs';
 // Self-hosted, version-pinned bundle (no external CDN — see web/vendor/veil-vendor.js).
 import { x25519, sha256, keccak_256, gcm, randomBytes, entropyToMnemonic, mnemonicToEntropy, validateMnemonic, wordlist, qrcode } from './vendor/veil-vendor.js';
 
-// ---- live config (no placeholders; reads the real chain) ----
+// ---- live config (reads the real chain). Backend URLs come from window.VEIL_CFG (web/config.js),
+// which auto-selects localhost for dev and your hosted backend in production; localhost is the fallback. ----
+const _VC = (typeof window !== 'undefined' && window.VEIL_CFG) || {};
 const CFG = {
-  rpc: 'https://mainnet.sorobanrpc.com',
-  horizon: 'https://horizon.stellar.org',
-  relayer: 'http://localhost:8790',  // gasless private SENDS only (allowlists both vaults)
+  rpc: _VC.rpc || 'https://mainnet.sorobanrpc.com',
+  horizon: _VC.horizon || 'https://horizon.stellar.org',
+  relayer: _VC.relayer || 'http://localhost:8790',  // gasless private SENDS only (allowlists both vaults)
   asset: 'XLM',                       // active asset (defaults to XLM — existing wallet unchanged)
   assets: {
-    XLM:  { key: 'XLM',  label: 'XLM',  native: true,  contract: 'CCNKEPPTEBDC2JKVFZIR5EBGISXWUKW7BWLOVZOCT236WP7W6G36BZD2', indexer: 'http://localhost:8792' },
-    USDC: { key: 'USDC', label: 'USDC', native: false, contract: 'CANNERRPWTOQCGSLQKNP7RKQGK7ILFKFVKTNZ4HFOKUCKTET5HCXX2HS', indexer: 'http://localhost:8793', issuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN' },
+    XLM:  { key: 'XLM',  label: 'XLM',  native: true,  contract: 'CCNKEPPTEBDC2JKVFZIR5EBGISXWUKW7BWLOVZOCT236WP7W6G36BZD2', indexer: _VC.indexerXLM || 'http://localhost:8792' },
+    USDC: { key: 'USDC', label: 'USDC', native: false, contract: 'CANNERRPWTOQCGSLQKNP7RKQGK7ILFKFVKTNZ4HFOKUCKTET5HCXX2HS', indexer: _VC.indexerUSDC || 'http://localhost:8793', issuer: 'GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN' },
   },
 };
 const A = () => CFG.assets[CFG.asset]; // active asset descriptor

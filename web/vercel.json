@@ -11,7 +11,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://stellar.myfilebase.com; connect-src 'self' https://mainnet.sorobanrpc.com https://horizon.stellar.org https://api.stellar.expert https://YOUR-RELAYER.example.com https://YOUR-INDEXER.example.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
+          "value": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://stellar.myfilebase.com; connect-src 'self' https://mainnet.sorobanrpc.com https://horizon.stellar.org https://api.stellar.expert https://1click.chaindefuser.com https://YOUR-RELAYER-HOST https://YOUR-XLM-INDEXER-HOST https://YOUR-USDC-INDEXER-HOST; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'"
         },
         { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
         { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" },
