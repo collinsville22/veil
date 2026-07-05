@@ -13,10 +13,10 @@
     indexerXLM:  'http://localhost:8792',
     indexerUSDC: 'http://localhost:8793',
   } : {
-    // ↓↓↓ EDIT THESE after deploying the backend ↓↓↓
-    relayer:     'https://YOUR-RELAYER-HOST',
-    indexerXLM:  'https://YOUR-XLM-INDEXER-HOST',
-    indexerUSDC: 'https://YOUR-USDC-INDEXER-HOST',
+    // Hosted backend (Render). See docs/DEPLOY.md.
+    relayer:     'https://veil-relayer.onrender.com',
+    indexerXLM:  'https://veil-indexer-xlm.onrender.com',
+    indexerUSDC: 'https://veil-indexer-usdc.onrender.com',
     // rpc / horizon default to the public Stellar endpoints; override here only if you run your own.
   };
 })();
