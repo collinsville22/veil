@@ -78,31 +78,30 @@ public events.
 
 ```mermaid
 flowchart TB
-    subgraph device["🔒 User device (browser)"]
-        passkey["Passkey / WebAuthn PRF<br/>→ 32-byte seed"]
-        keys["Deterministic keys<br/>ask · ak · nk · encKey · Stellar G"]
+    subgraph device["User device — browser"]
+        keys["Passkey / WebAuthn PRF → seed<br/>ask · ak · nk · encKey · Stellar G"]
         prover["snarkjs Groth16 prover<br/>transfer.wasm + zkey"]
-        notes["Note store (UTXOs)<br/>trial-decrypt"]
-        passkey --> keys --> prover
-        keys --> notes
+        notes["Note store, UTXOs · trial-decrypt"]
     end
-
-    subgraph offchain["Off-chain services (local Node)"]
+    subgraph offchain["Off-chain services — local Node"]
         relayer["Relayer :8790<br/>pays gas · cannot redirect"]
-        indexer["Indexer :8792/3<br/>mirrors note events"]
-        web["Static server :8791"]
+        indexer["Indexer :8792 / 3<br/>mirrors note events"]
     end
-
-    subgraph chain["Stellar mainnet (Soroban)"]
-        pool["ShieldPool contract<br/>Merkle tree · nullifier set<br/>BLS12-381 Groth16 verify"]
-        dex["Stellar DEX · Blend V2 · NEAR Intents"]
+    subgraph chain["Stellar mainnet — Soroban"]
+        pool["ShieldPool contract<br/>Merkle tree · nullifiers · Groth16 verify"]
+        defi["Stellar DEX · Blend V2 · NEAR Intents"]
     end
-
-    prover -->|"proof + extData"| relayer -->|"transact()"| pool
-    pool -->|"note events"| indexer -->|"ciphertexts"| notes
-    notes -.->|"burner ops"| dex
-    web --> device
+    keys --> prover
+    prover --> relayer
+    relayer --> pool
+    pool --> indexer
+    indexer --> notes
+    notes --> defi
 ```
+
+**Data flow.** Keys seal a proof on-device → the **relayer** submits it and pays gas (but
+cannot redirect) → **ShieldPool** verifies and settles → the **indexer** mirrors the resulting
+note events → your wallet trial-decrypts them; burner accounts drive the DeFi/bridge legs.
 
 **Trust model.** `transact` has *no* `require_auth` — the proof and the nullifiers **are** the
 authorization. The recipient/fee are keccak-bound into the proof (`extDataHash`), so the
@@ -120,17 +119,16 @@ Merkle tree. Spending is a **2-in / 2-out join-split** proved in the browser.
 
 ```mermaid
 flowchart LR
-    in0["note in₀"] --> js{{"join-split proof<br/>Groth16 / BLS12-381"}}
-    in1["note in₁"] --> js
-    js --> out0["note out₀"]
-    js --> out1["note out₁"]
-    js -->|"publicAmount<br/>+shield / 0 transfer / −unshield"| settle["on-chain settle"]
-
-    js -.proves.-> p1["ownership: ask → ak → nk"]
-    js -.proves.-> p2["membership in the tree"]
-    js -.proves.-> p3["Σin + publicAmount = Σout<br/>(64-bit range-checked)"]
-    js -.proves.-> p4["nullifiers well-formed & distinct"]
+    in0["note in-0"] --> js{{"join-split proof<br/>Groth16 / BLS12-381"}}
+    in1["note in-1"] --> js
+    js --> out0["note out-0"]
+    js --> out1["note out-1"]
+    js --> settle["on-chain settle<br/>publicAmount: +shield / 0 transfer / −unshield"]
 ```
+
+The proof simultaneously guarantees: **ownership** (`ask → ak → nk`), **membership** in the
+tree, **value conservation** (`Σin + publicAmount = Σout`, every amount 64-bit range-checked),
+and **well-formed, distinct nullifiers** — so nothing can be minted, stolen, or double-spent.
 
 The chain only ever learns **seven numbers** — never who, how much, or which notes were spent:
 
@@ -253,12 +251,15 @@ The point: **no transaction anywhere links the sender's identity to the destinat
 
 ```mermaid
 flowchart LR
-    you([Your shielded balance]) -. "❌ no on-chain link" .-> dest
-    pool["ShieldPool<br/>CANNERRP…"] -->|"① unshield 5 USDC"| burner(("burner<br/>GDMYQZI7…"))
-    burner -->|"② bridge payment"| ni["NEAR Intents"]
-    ni --> dest([SOL on Solana])
-    burner -->|"③ merge & close"| gone[("account gone")]
+    pool["ShieldPool CANNERRP"] -->|"1 · unshield 5 USDC"| burner(("burner GDMYQZI7"))
+    burner -->|"2 · bridge payment"| ni["NEAR Intents"]
+    ni --> dest(["SOL on Solana"])
+    burner -->|"3 · merge and close"| gone(["account gone"])
 ```
+
+Notice what's **absent** from this graph: there is no edge from *your shielded balance* to *SOL
+on Solana*. The burner's only funding source is the pool unshield — so the anonymity set is
+every depositor, and nothing links your identity to the destination.
 
 | # | Step | What it proves | Transaction |
 |---|---|---|---|
