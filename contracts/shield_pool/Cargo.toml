@@ -1,0 +1,27 @@
+[package]
+name = "shield-pool"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+# Pin to 26.0.0 to match soroban-poseidon's known-good resolution (hazmat-crypto).
+soroban-sdk = { version = "=26.0.0", features = ["hazmat-crypto"] }
+soroban-poseidon = { path = "/root/rs-soroban-poseidon" }
+
+[dev-dependencies]
+soroban-sdk = { version = "=26.0.0", features = ["testutils", "hazmat-crypto"] }
+
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true

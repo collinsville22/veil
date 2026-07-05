@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Veil — shielded payment, proven in your browser</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; background: #0b0d12; color: #e6e9ef; margin: 0; padding: 2rem; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  .sub { color: #9aa3b2; margin: 0 0 1.5rem; }
+  button { background: #5b8cff; color: #fff; border: 0; border-radius: 10px; padding: .8rem 1.4rem; font-size: 1rem; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  #status { margin: 1rem 0; padding: .7rem 1rem; border-radius: 8px; background: #161a23; min-height: 1.2rem; }
+  #status.ok { background: #11331f; color: #6ee7a8; }
+  #status.bad { background: #3a1520; color: #ff8aa0; }
+  pre { background: #0f131b; border: 1px solid #1f2632; border-radius: 8px; padding: 1rem; overflow:auto; max-height: 320px; white-space: pre-wrap; word-break: break-word; }
+  .meta { color: #6b7280; font-size: .85rem; margin-top: 1.5rem; }
+  code { color: #9ecbff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Veil</h1>
+  <p class="sub">A fully-shielded payment, proven with a zero-knowledge proof <b>in your browser</b> — the exact proof Stellar validators verify on-chain.</p>
+  <button id="login">🔑 Login with passkey (no seed phrase)</button>
+  <div id="identity" class="meta"></div>
+  <hr style="border-color:#1f2632;margin:1.2rem 0" />
+  <button id="prove">Prove a shielded payment</button>
+  <div id="status">idle</div>
+  <pre id="out"></pre>
+  <p class="meta">
+    Builds a 2-in/2-out join-split witness client-side, generates a BLS12-381 Groth16 proof with
+    snarkjs (the secured ceremony key, <code>transfer_final.zkey</code>), and verifies it with the VK.
+    Live contracts: mainnet <code>CCU3RNBD…SL2G</code>, testnet <code>CCARQCDE…7666</code>.
+  </p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/snarkjs@0.7.5/build/snarkjs.min.js"></script>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

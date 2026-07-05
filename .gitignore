@@ -1,0 +1,47 @@
+# ── Dependencies ────────────────────────────────────────────────
+node_modules/
+
+# ── Rust / Soroban build output ─────────────────────────────────
+target/
+contracts/**/target/
+
+# ── Circuit build artifacts (regenerable from circuits/*.circom) ─
+circuits/build/
+
+# ── Trusted-setup transcript: large binaries ────────────────────
+# Kept in-repo for verifiability: ceremony/*.md, beacon_record.txt,
+# drand*.json, transfer_vk.json. Ignored: the multi-MB proving keys
+# and powers-of-tau (regenerable / publishable via Releases).
+ceremony/*.ptau
+ceremony/*.zkey
+
+# ── Runtime state / operational data (not source) ───────────────
+client/sponsored.json
+client/indexer_*.json
+client/_*.json
+client/batch_args.json
+*.bak
+
+# ── Compiled contract binaries (regenerable from contracts/) ────
+# NOTE: web/transfer.wasm is the CIRCUIT wasm the browser prover needs — keep it.
+client/*.wasm
+
+# ── Scratch: witnesses, ad-hoc proofs, debug dumps ──────────────
+*.wtns
+web/bw.wtns
+web/bw_proof.json
+prover/*_p.json
+
+# ── Secrets / env (never commit) ────────────────────────────────
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+
+# ── Logs & OS / editor noise ────────────────────────────────────
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
