@@ -2,42 +2,420 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Veil — shielded payment, proven in your browser</title>
-<style>
-  :root { color-scheme: dark; }
-  body { font: 15px/1.5 -apple-system, system-ui, sans-serif; background: #0b0d12; color: #e6e9ef; margin: 0; padding: 2rem; }
-  .wrap { max-width: 720px; margin: 0 auto; }
-  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
-  .sub { color: #9aa3b2; margin: 0 0 1.5rem; }
-  button { background: #5b8cff; color: #fff; border: 0; border-radius: 10px; padding: .8rem 1.4rem; font-size: 1rem; cursor: pointer; }
-  button:disabled { opacity: .5; cursor: default; }
-  #status { margin: 1rem 0; padding: .7rem 1rem; border-radius: 8px; background: #161a23; min-height: 1.2rem; }
-  #status.ok { background: #11331f; color: #6ee7a8; }
-  #status.bad { background: #3a1520; color: #ff8aa0; }
-  pre { background: #0f131b; border: 1px solid #1f2632; border-radius: 8px; padding: 1rem; overflow:auto; max-height: 320px; white-space: pre-wrap; word-break: break-word; }
-  .meta { color: #6b7280; font-size: .85rem; margin-top: 1.5rem; }
-  code { color: #9ecbff; }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0c0a" />
+<title>Veil</title>
+<link rel="stylesheet" href="./veil-ui.css" />
 </head>
 <body>
-<div class="wrap">
-  <h1>Veil</h1>
-  <p class="sub">A fully-shielded payment, proven with a zero-knowledge proof <b>in your browser</b> — the exact proof Stellar validators verify on-chain.</p>
-  <button id="login">🔑 Login with passkey (no seed phrase)</button>
-  <div id="identity" class="meta"></div>
-  <hr style="border-color:#1f2632;margin:1.2rem 0" />
-  <button id="prove">Prove a shielded payment</button>
-  <div id="status">idle</div>
-  <pre id="out"></pre>
-  <p class="meta">
-    Builds a 2-in/2-out join-split witness client-side, generates a BLS12-381 Groth16 proof with
-    snarkjs (the secured ceremony key, <code>transfer_final.zkey</code>), and verifies it with the VK.
-    Live contracts: mainnet <code>CCU3RNBD…SL2G</code>, testnet <code>CCARQCDE…7666</code>.
-  </p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="crest" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="47.5" fill="none" stroke="#c9a86a" stroke-width="1"/>
+    <circle cx="50" cy="50" r="43" fill="none" stroke="#c9a86a" stroke-width=".5" opacity=".45"/>
+    <path id="cp" d="M50,11.5 a38.5,38.5 0 1,1 -0.1,0" fill="none"/>
+    <text font-size="6.1" letter-spacing="2.7" fill="#c9a86a" opacity=".62" font-family="'JetBrains Mono',monospace"><textPath href="#cp" startOffset="0">VEIL · SHIELDED · ZERO·KNOWLEDGE · BEARER · </textPath></text>
+    <text x="50" y="67" font-family="Cormorant,serif" font-size="52" font-weight="500" fill="#c9a86a" text-anchor="middle">V</text>
+  </symbol>
+  <symbol id="ring" viewBox="0 0 32 32">
+    <circle cx="16" cy="16" r="15" fill="none" stroke="#c9a86a" stroke-width="1"/>
+    <text x="16" y="22" font-family="Cormorant,serif" font-size="18" font-weight="500" fill="#c9a86a" text-anchor="middle">V</text>
+  </symbol>
+</svg>
+
+<div class="app">
+  <div class="topbar">
+    <div class="brand"><svg class="logo"><use href="#ring"/></svg><b>Veil</b></div>
+    <div style="display:flex;gap:8px">
+      <button class="iconbtn" id="acctBtn" data-go="account" title="Account"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+      <button class="iconbtn" id="lockBtn" title="Lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+    </div>
+  </div>
+
+  <div class="screens">
+    <!-- LOCK -->
+    <section class="screen active" id="s-lock">
+      <div class="lock">
+        <div class="top">
+          <svg class="crest" viewBox="0 0 100 100"><use href="#crest"/></svg>
+          <div class="kicker">Bearer · Private</div>
+          <h1>Spend without<br/><em>a trace.</em></h1>
+          <p class="tag">Everyday money, fully shielded by zero-knowledge proofs. No seed phrase — your passkey is the key.</p>
+        </div>
+        <button class="btn" id="unlockBtn">Unlock with passkey</button>
+        <button class="btn ghost" id="newWalletBtn" style="margin-top:10px">Create a new wallet</button>
+        <button class="btn ghost" id="restoreToggle" style="margin-top:10px">Restore from recovery phrase</button>
+        <div id="restoreBox" class="hide" style="margin-top:12px">
+          <textarea class="input" id="restorePhrase" rows="3" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Enter your 24-word recovery phrase" style="resize:vertical;font-family:var(--mono);font-size:12px;line-height:1.8"></textarea>
+          <button class="btn" id="restoreBtn" style="margin-top:10px">Restore wallet</button>
+        </div>
+        <p class="fine center" style="margin-top:16px">GROTH16 · BLS12-381 · STELLAR</p>
+      </div>
+    </section>
+
+    <!-- HOME -->
+    <section class="screen" id="s-home">
+      <div class="bal-block rise">
+        <div class="wname" id="homeName"></div>
+        <div class="assetsw" id="assetSw"><button data-asset="XLM" class="on">XLM</button><button data-asset="USDC">USDC</button></div>
+        <div class="eyebrow">Shielded balance</div>
+        <div class="bal-amount num"><span class="veil reveal" id="bal">0<span class="dec">.00</span></span></div>
+        <span class="unit"><span class="js-asset">XLM</span> · visible only to you · tap to reveal</span>
+      </div>
+      <div class="bearer rise" id="copyAddr">
+        <svg class="crest-sm"><use href="#ring"/></svg>
+        <div class="t"><b class="mono" id="addrShort">veil1…</b><small>Shielded address — tap to copy</small></div>
+        <svg class="cp" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+      </div>
+      <div class="actions rise">
+        <div class="action" data-go="send"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>Send</div>
+        <div class="action" data-go="receive"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12l7 7 7-7"/></svg>Receive</div>
+        <div class="action" data-go="unshield"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h12M12 6l6 6-6 6M20 4v16"/></svg>Cash out</div>
+        <div class="action" data-go="sendpub"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>Send public</div>
+      </div>
+      <div class="rise">
+        <div class="section-h"><span>Ledger</span><span data-go="activity">View all →</span></div>
+        <div id="activity"></div>
+      </div>
+    </section>
+
+    <!-- SEND -->
+    <section class="screen" id="s-send">
+      <div class="section-h rise" style="margin-top:18px"><span>Issue a private draft</span></div>
+      <div class="rise"><input class="input amount-input num" id="sendAmount" inputmode="decimal" placeholder="0" /><div class="center fine"><span class="js-asset">XLM</span> · SHIELDED</div><div class="sp-sub"><span>balance <span id="sendBal" class="num">—</span></span><button class="sp-max" id="sendMax">MAX</button></div></div>
+      <div class="field rise"><label>Pay to the bearer</label><input class="input" id="sendTo" placeholder="veil1…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+      <div class="rise"><button class="btn" id="reviewSend">Seal &amp; send</button>
+      <p class="center fine" style="margin-top:16px">proof sealed on your device · sum &amp; bearer hidden on-chain · +0.3 <span class="js-asset">XLM</span> private relayer fee</p></div>
+    </section>
+
+    <!-- SWAP & SHIELD HUB — chooser landing for the Swap nav -->
+    <section class="screen" id="s-exchange">
+      <div class="section-h rise" style="margin-top:18px"><span>Swap &amp; shield</span><span>private</span></div>
+      <div class="hub rise">
+        <button class="hubcard" data-go="swap">
+          <span class="hubic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 3l4 4-4 4M20 7H8M8 21l-4-4 4-4M4 17h12"/></svg></span>
+          <span class="hubt"><b>Private swap</b><small>Trade your shielded balance to any Stellar asset, through a fresh disposable wallet</small></span>
+          <svg class="hubchev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+        <button class="hubcard" data-go="onramp">
+          <span class="hubic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg></span>
+          <span class="hubt"><b>Shield a token</b><small>Bring an outside token into your shielded balance — auto-swapped &amp; shielded, with no link to you</small></span>
+          <svg class="hubchev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+      <p class="center fine rise" style="margin-top:18px">all break the link to your identity · the amount stays visible on-chain · for yield &amp; loans see Earn / Borrow below</p>
+    </section>
+
+    <!-- BRIDGE (NEAR Intents 1-Click, cross-chain, unlinked) -->
+    <section class="screen" id="s-bridge">
+      <div class="section-h rise" style="margin-top:6px"><span>Bridge</span><span>NEAR Intents · unlinked</span></div>
+      <div class="brtabs rise"><button class="brtab on" data-way="out">Send out</button><button class="brtab" data-way="in">Bring in</button></div>
+      <div class="rise"><input class="input" id="brSearch" placeholder="Search asset or chain" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" style="margin-top:8px" /></div>
+      <div class="rise"><div class="section-h" style="margin-top:8px"><span id="brAssetLbl">Send USDC as (asset · chain)</span><span id="brChainCount"></span></div>
+        <div id="brAssets" class="poollist"></div></div>
+      <div class="swap-panel rise" style="margin-top:12px">
+        <div class="sp-top"><span class="sp-lbl" id="brAmtLbl">Amount (shielded USDC)</span><span class="sp-bal" id="brBal">— USDC</span></div>
+        <div class="sp-row"><input class="sp-amt num" id="brAmount" inputmode="decimal" placeholder="0" /><div class="assetpill fixed"><span id="brAmtSym">USDC</span></div></div>
+      </div>
+      <div class="field rise" style="margin-top:8px"><label id="brRecipLbl">Recipient address (destination chain)</label><input class="input" id="brRecipient" placeholder="destination address" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+      <div class="swapdetails rise hide" id="brDetails">
+        <div class="drow"><span class="dk">You receive (est.)</span><span class="dv mono" id="brOut">—</span></div>
+        <div class="drow"><span class="dk">ETA</span><span class="dv mono" id="brEta">Usually under 5 min</span></div>
+        <div class="drow"><span class="dk">Route</span><span class="dv mono">NEAR Intents 1-Click</span></div>
+      </div>
+      <div class="rise" style="margin-top:12px"><button class="btn" id="brGoBtn">Bridge out privately</button>
+      <p class="center fine" style="margin-top:12px">Unlinkable, not confidential — amounts stay public.</p>
+      <details class="fyi rise"><summary>How this works</summary><p class="note">A one-time wallet moves the funds, unlinked to your shielded identity — the zero-knowledge unshield severs the link before the bridge. Amounts, addresses and timing are visible to the bridge solver; funds are custodial in transit and AML-screened.</p></details></div>
+      <div class="section-h rise" style="margin-top:28px"><span>Transfers</span><span>single-use · recoverable</span></div>
+      <div class="rise" id="brList"></div>
+    </section>
+
+    <!-- PRIVATE SWAP -->
+    <section class="screen" id="s-swap">
+      <button class="backlink rise" data-go="exchange"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 6l-6 6 6 6"/></svg>Swap &amp; shield</button>
+      <div class="section-h rise" style="margin-top:6px"><span>Private swap</span><span>aggregated · Stellar DEX</span></div>
+
+      <div class="swapcard rise">
+        <!-- PAY -->
+        <div class="swap-panel">
+          <div class="sp-top"><span class="sp-lbl">You pay</span><span class="sp-bal" id="swapBal">— XLM</span></div>
+          <div class="sp-row">
+            <input class="sp-amt num" id="swapAmount" inputmode="decimal" placeholder="0" />
+            <div class="assetpill fixed" id="swapPayAsset"><svg class="apic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M8 9.5h6.5a2 2 0 0 1 0 4H9"/></svg><span id="swapPaySym">XLM</span></div>
+          </div>
+          <div class="sp-sub"><span>shielded · spent through a fresh burner</span><button class="sp-max" id="swapMax">MAX</button></div>
+        </div>
+
+        <!-- flip ornament (XLM is the source in v1) -->
+        <div class="swap-flip" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 4v13M7 17l-3-3M7 17l3-3M17 20V7M17 7l-3 3M17 7l3 3"/></svg></div>
+
+        <!-- RECEIVE -->
+        <div class="swap-panel">
+          <div class="sp-top"><span class="sp-lbl">You receive · estimate</span></div>
+          <div class="sp-row">
+            <div class="sp-amt est" id="swapRecvAmount">0</div>
+            <button class="assetpill" id="swapRecvAsset">Select<svg class="apca" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DESTINATION: keep it private (reshield into the pool) or send out to a public address -->
+      <div class="swapdest rise" id="swapDest">
+        <button class="destopt on" id="destPrivate" type="button"><b>Keep it private</b><small id="destPrivSub">reshield into the pool</small></button>
+        <button class="destopt" id="destPublic" type="button"><b>To a public address</b><small>send out of the shield</small></button>
+      </div>
+      <div class="swappub rise hide" id="swapPubWrap">
+        <input class="inp" id="swapPayTo" placeholder="Destination Stellar address · G…" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" />
+      </div>
+
+      <!-- live quote breakdown -->
+      <div class="swapdetails rise hide" id="swapDetails">
+        <div class="drow"><span class="dk">Rate</span><span class="dv mono" id="qRate">—</span></div>
+        <div class="drow"><span class="dk">Price impact</span><span class="dv mono" id="qImpact">—</span></div>
+        <div class="drow"><span class="dk">Min received</span><span class="dv mono" id="qMin">—</span></div>
+        <div class="drow"><span class="dk">Route</span><span class="dv mono" id="qRoute">—</span></div>
+        <div class="drow"><span class="dk">Max slippage</span><span class="dv mono" id="qSlip">1%</span></div>
+      </div>
+
+      <div class="rise" style="margin-top:14px"><button class="btn" id="swapBtn" disabled>Review private swap</button>
+      <p class="center fine" style="margin-top:12px">a fresh burner wallet makes the trade · hides who you are &amp; the link to you · the swap amount is visible on-chain (full amount-privacy: later update)</p></div>
+
+      <div class="section-h rise" style="margin-top:28px"><span>Orders</span><span id="scanBurnersBtn" data-actlink>Recover funds →</span></div>
+      <div class="rise" id="swapList"></div>
+
+      <!-- asset picker -->
+      <div class="picker hide" id="swapPicker">
+        <div class="picker-card">
+          <div class="picker-head"><span>Receive asset</span><button class="picker-x" id="swapPickClose" aria-label="Close">✕</button></div>
+          <input class="input" id="swapSearch" placeholder="Search code · or paste CODE:ISSUER" autocomplete="off" spellcheck="false" />
+          <div class="picker-list" id="swapPickerList"></div>
+          <p class="fine center" style="margin-top:10px;color:var(--dim)">top Stellar assets, live · search any · or paste CODE:ISSUER</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRIVATE ON-RAMP (reverse swap): external token -> burner swaps -> shielded to you -->
+    <section class="screen" id="s-onramp">
+      <button class="backlink rise" data-go="exchange"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 6l-6 6 6 6"/></svg>Swap &amp; shield</button>
+      <div class="section-h rise" style="margin-top:6px"><span>Shield any token</span><span>into your vault</span></div>
+      <div class="xchips rise" id="rsTargetChips"><button class="xchip" data-rst="XLM">Shield to XLM</button><button class="xchip" data-rst="USDC">Shield to USDC</button></div>
+
+      <div class="onrampcard rise">
+        <div class="or-step"><span class="or-n">1</span><div class="or-t">Pick the token you'll send<small>from any wallet or exchange — a non-XLM Stellar asset</small></div>
+          <button class="assetpill" id="rsFromAsset">Select<svg class="apca" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg></button>
+        </div>
+        <div class="or-step"><span class="or-n">2</span><div class="or-t">Veil makes a one-time address<small>auto-swaps your token to <span class="js-asset">XLM</span> and shields it to your balance</small></div></div>
+        <div class="or-step"><span class="or-n">3</span><div class="or-t">It lands in your shielded balance<small>spendable privately — no link to you or your sending wallet</small></div></div>
+      </div>
+
+      <div class="rise" style="margin-top:14px"><button class="btn" id="rsStartBtn" disabled>Create deposit address</button>
+      <p class="center fine" style="margin-top:12px">a fresh sponsored burner makes the trade · hides who you are &amp; the link to your shielded balance · 0.3 <span class="js-asset">XLM</span> relayer fee · the amount &amp; the public swap are visible on-chain (full amount-privacy: later update)</p></div>
+
+      <div class="section-h rise" style="margin-top:28px"><span>On-ramps</span><span>recoverable · single-use</span></div>
+      <div class="rise" id="rsList"></div>
+
+      <!-- source-asset picker -->
+      <div class="picker hide" id="rsPicker">
+        <div class="picker-card">
+          <div class="picker-head"><span>Token to send</span><button class="picker-x" id="rsPickClose" aria-label="Close">✕</button></div>
+          <input class="input" id="rsSearch" placeholder="Search code · or paste CODE:ISSUER" autocomplete="off" spellcheck="false" />
+          <div class="picker-list" id="rsPickerList"></div>
+          <p class="fine center" style="margin-top:10px;color:var(--dim)">top Stellar assets, live · search any · or paste CODE:ISSUER</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- EARN / PRIVATE LENDING (supply yield) -->
+    <section class="screen" id="s-earn">
+      <div class="section-h rise" style="margin-top:18px"><span>Earn yield</span><span>Blend · auto-swap</span></div>
+
+      <div class="rise"><div class="section-h" style="margin-top:8px"><span>Earn in</span><span>swap is automatic</span></div>
+        <div id="lendTargets" class="xchips"></div></div>
+
+      <div class="rise"><div class="section-h" style="margin-top:10px"><span>Choose a pool</span><span>live rates</span></div>
+        <div id="lendPools" class="poollist"></div></div>
+
+      <div class="swap-panel rise" style="margin-top:14px">
+        <div class="sp-top"><span class="sp-lbl">Supply amount</span><span class="sp-bal" id="lendBal">— XLM</span></div>
+        <div class="sp-row">
+          <input class="sp-amt num" id="lendAmount" inputmode="decimal" placeholder="0" />
+          <div class="assetpill fixed"><span class="js-asset">XLM</span></div>
+        </div>
+        <div class="sp-sub"><span>from your shielded balance · via a one-time wallet</span><button class="sp-max" id="lendMax">MAX</button></div>
+      </div>
+
+      <div class="swapdetails rise hide" id="lendDetails">
+        <div class="drow" id="ldGetRow" style="display:none"><span class="dk">You supply (after swap)</span><span class="dv mono" id="ldGet">—</span></div>
+        <div class="drow"><span class="dk">Supply APY</span><span class="dv mono" id="ldApy">—</span></div>
+        <div class="drow"><span class="dk">Est. yield / year</span><span class="dv mono" id="ldYr">—</span></div>
+        <div class="drow"><span class="dk">Est. yield / month</span><span class="dv mono" id="ldMo">—</span></div>
+        <div class="drow"><span class="dk">Pool liquidity</span><span class="dv mono" id="ldLiq">—</span></div>
+      </div>
+
+      <div class="rise" style="margin-top:14px"><button class="btn" id="lendStartBtn">Supply privately</button>
+      <p class="center fine" style="margin-top:12px">Unlinkable, not confidential — amounts stay public.</p>
+      <details class="fyi rise"><summary>How this works</summary><p class="note">A one-time wallet holds the position, unlinked to your shielded identity. The amount and the position are public on the pool. A small XLM fee on withdrawal covers the relayer's gas. Cross-asset supplies swap on the open DEX — price slippage applies and unwinding needs a return route, so start small.</p></details></div>
+
+      <div class="section-h rise" style="margin-top:28px"><span>Positions</span><span>recoverable · single-use</span></div>
+      <div class="rise" id="lendList"></div>
+    </section>
+
+    <!-- BORROW (hard mode) -->
+    <section class="screen" id="s-borrow">
+      <div class="section-h rise" style="margin-top:18px"><span>Borrow</span><span><span class="js-asset">XLM</span> → <span id="boBorrowAsset">USDC</span></span></div>
+
+      <div class="rise"><div class="section-h" style="margin-top:8px"><span>Collateral asset</span><span>swap is automatic</span></div>
+        <div id="boColls" class="xchips"></div></div>
+
+      <div class="rise"><div class="section-h" style="margin-top:10px"><span>Choose a pool</span><span>live rates</span></div>
+        <div id="boPools" class="poollist"></div></div>
+
+      <div class="swap-panel rise" style="margin-top:14px">
+        <div class="sp-top"><span class="sp-lbl">Collateral (you commit)</span><span class="sp-bal" id="boBal">— XLM</span></div>
+        <div class="sp-row"><input class="sp-amt num" id="boColl" inputmode="decimal" placeholder="0" /><div class="assetpill fixed"><span class="js-asset">XLM</span></div></div>
+        <div class="sp-sub"><span>shielded · swapped to your collateral asset, posted via a one-time wallet</span></div>
+      </div>
+      <div class="swap-panel rise" style="margin-top:8px">
+        <div class="sp-top"><span class="sp-lbl">Borrow</span></div>
+        <div class="sp-row"><input class="sp-amt num" id="boBorrow" inputmode="decimal" placeholder="0" /><div class="assetpill fixed" id="boBorrowPill">USDC</div></div>
+        <div class="sp-sub"><span>shielded into your balance</span><button class="sp-max" id="boSafe">50% of max</button></div>
+      </div>
+
+      <div class="swapdetails rise hide" id="boDetails">
+        <div class="drow" id="boGetRow" style="display:none"><span class="dk">You post (after swap)</span><span class="dv mono" id="boGet">—</span></div>
+        <div class="drow"><span class="dk">Max borrow</span><span class="dv mono" id="boMax">—</span></div>
+        <div class="drow"><span class="dk">Borrow APR</span><span class="dv mono" id="boApr">—</span></div>
+        <div class="drow"><span class="dk">Health after borrow</span><span class="dv mono" id="boHf">—</span></div>
+        <div class="drow"><span class="dk">Pool liquidity</span><span class="dv mono" id="boLiq">—</span></div>
+      </div>
+
+      <div class="rise" style="margin-top:14px"><button class="btn" id="boStartBtn">Borrow privately</button>
+      <p class="center fine" style="margin-top:12px">Unlinkable, not confidential — amounts stay public.</p>
+      <details class="fyi rise"><summary>How this works</summary><p class="note">A one-time wallet holds the loan, unlinked to your shielded identity. The position is public on the pool. You must watch the health factor and repay — there is no auto-defense against liquidation, so borrow conservatively.</p></details></div>
+
+      <div class="section-h rise" style="margin-top:28px"><span>Loans</span><span>watch health · single-use</span></div>
+      <div class="rise" id="boList"></div>
+    </section>
+
+    <!-- RECEIVE -->
+    <section class="screen" id="s-receive">
+      <div class="section-h rise" style="margin-top:18px"><span>Your shielded address</span><span>Private</span></div>
+      <div class="center rise">
+        <div id="qr" style="width:174px;height:174px;margin:16px auto 16px;background:var(--ivory);padding:11px;display:grid;place-items:center"></div>
+        <div class="mono" id="addrFull" style="font-size:10.5px;word-break:break-all;color:var(--dim);line-height:1.8">veil1…</div>
+      </div>
+      <div class="rise" style="margin-top:14px"><button class="btn ghost" id="copyAddr2">Copy shielded address</button>
+      <p class="center fine" style="margin-top:12px">share to receive private payments · sum &amp; sender stay hidden</p></div>
+
+      <details class="addfunds rise"><summary><span>Add funds — deposit &amp; shield</span></summary>
+      <div class="section-h" style="margin-top:14px"><span>Your Stellar deposit address</span><span>Public</span></div>
+      <div class="onramp rise" id="onramp">
+        <div id="gQr" style="width:120px;height:120px;margin:6px auto 12px;background:var(--ivory);padding:8px;display:grid;place-items:center"></div>
+        <div class="mono" id="gAddr" style="font-size:10.5px;word-break:break-all;color:var(--dim);line-height:1.7">G…</div>
+        <div class="gbal num"><span class="brass" id="gBal">— unfunded</span></div>
+        <button class="btn ghost" id="copyG" style="margin-top:12px">Copy Stellar address</button>
+        <p class="fine center gstatus" id="gStatus" style="margin-top:12px">send ≥ 1.5 XLM to activate, then Shield</p>
+      </div>
+      <div class="rise"><button class="btn hide" id="enableTrustBtn" style="margin-top:12px">Enable USDC deposits</button></div>
+
+      <div class="section-h rise" style="margin-top:24px"><span>Shield your own funds</span></div>
+      <div class="rise"><input class="input amount-input num" id="depAmount" inputmode="decimal" placeholder="0" /><div class="center fine"><span class="js-asset">XLM</span> · INTO YOUR PRIVATE BALANCE</div></div>
+      <div class="rise" style="margin-top:14px"><button class="btn" id="depositBtn">Shield funds</button>
+      <p class="center fine" style="margin-top:14px">note: shielding is a public on-chain deposit · only spending is private</p></div>
+      </details>
+    </section>
+
+    <!-- UNSHIELD / CASH OUT -->
+    <section class="screen" id="s-unshield">
+      <div class="section-h rise" style="margin-top:18px"><span>Withdraw to Stellar</span></div>
+      <div class="rise"><input class="input amount-input num" id="wAmount" inputmode="decimal" placeholder="0" /><div class="center fine"><span class="js-asset">XLM</span> · OUT OF THE PRIVATE POOL</div></div>
+      <div class="field rise"><label>To Stellar address</label><input class="input" id="wTo" placeholder="G… (blank = your own account)" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+      <div class="rise" style="margin-top:6px"><button class="btn" id="withdrawBtn">Withdraw to Stellar</button>
+      <p class="center fine" style="margin-top:14px">real XLM leaves the pool · destination must be a funded account · bound to the proof so the relayer can't redirect</p></div>
+    </section>
+
+    <!-- SEND PUBLIC (transparent payment of cashed-out funds) -->
+    <section class="screen" id="s-sendpub">
+      <div class="section-h rise" style="margin-top:18px"><span>Send public payment</span><span>Not private</span></div>
+      <div class="rise"><input class="input amount-input num" id="pubAmount" inputmode="decimal" placeholder="0" /><div class="center fine"><span class="js-asset">XLM</span> · FROM YOUR PUBLIC BALANCE</div></div>
+      <div class="center fine rise" id="pubBal" style="margin-top:-2px">— available</div>
+      <div class="field rise" style="margin-top:12px"><label>To Stellar address</label><input class="input" id="pubTo" placeholder="G…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" /></div>
+      <div class="field rise"><label>Memo — optional (some exchanges require it)</label><input class="input" id="pubMemo" placeholder="" maxlength="28" /></div>
+      <div class="rise" style="margin-top:6px"><button class="btn" id="pubSendBtn">Send payment</button>
+      <p class="center fine" style="margin-top:14px">ordinary public Stellar payment · signed on your device · this is <b>not</b> shielded</p></div>
+    </section>
+
+    <!-- ACCOUNT -->
+    <section class="screen" id="s-account">
+      <div class="acct-head rise">
+        <svg class="crest" viewBox="0 0 100 100" style="width:64px;height:64px"><use href="#crest"/></svg>
+        <input class="acct-name" id="acctName" placeholder="Name this wallet" maxlength="28" />
+        <div class="fine" id="acctSub">secured by your passkey</div>
+      </div>
+      <div class="acct-bals rise">
+        <div class="acct-bal"><span class="k">Shielded</span><b class="num"><span class="veil reveal" id="acctShielded">0.00</span> <span class="js-asset">XLM</span></b></div>
+        <div class="acct-bal"><span class="k">Public · Stellar</span><b class="num" id="acctPublic">— XLM</b></div>
+      </div>
+      <div class="section-h rise" style="margin-top:26px"><span>Addresses</span></div>
+      <div class="acct-row rise" id="acctCopyVeil"><div class="t"><small>Shielded (private)</small><b class="mono" id="acctVeil">veil1…</b></div><svg class="cp" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></div>
+      <div class="acct-row rise" id="acctCopyG"><div class="t"><small>Stellar (public on-ramp)</small><b class="mono" id="acctG">G…</b></div><svg class="cp" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="9" y="9" width="11" height="11" rx="1"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></div>
+      <div class="section-h rise" style="margin-top:26px"><span>Security &amp; backup</span></div>
+      <p class="fine rise" style="line-height:1.9;color:var(--dim)">This wallet is your <b>passkey</b>, kept in your <b>Google Password Manager / Windows Hello</b> and synced across your devices — that's your everyday backup. For a belt-and-suspenders backup that survives even losing the passkey, reveal your recovery phrase below and write it down.</p>
+      <div class="rise" style="margin-top:14px"><button class="btn ghost" id="revealPhraseBtn">Reveal recovery phrase</button>
+        <div class="mono" id="phraseField" style="display:none;font-size:12.5px;word-break:break-word;color:var(--bad);line-height:2.1;margin-top:14px;text-align:center"></div>
+        <p class="fine center" id="phraseWarn" style="display:none;margin-top:10px;color:var(--bad)">24-word master backup · rebuilds BOTH public and shielded funds in any Veil app · anyone with it controls everything · write it on paper, never screenshot or share</p>
+      </div>
+
+      <div class="section-h rise" style="margin-top:26px"><span>Use in another Stellar wallet</span></div>
+      <p class="fine rise" style="line-height:1.9;color:var(--dim)">Your <b>public</b> Stellar account (G…) is a normal account — import its secret key into Freighter, Lobstr, or any Stellar wallet to manage its public XLM. Your <b>shielded</b> balance is not a normal account; to move it elsewhere use <b>Cash out</b> to withdraw real XLM to any Stellar address.</p>
+      <div class="rise" style="margin-top:12px"><button class="btn ghost" id="revealSkBtn">Reveal Stellar secret key</button>
+        <div class="mono" id="skField" style="display:none;font-size:12px;word-break:break-all;color:var(--bad);line-height:1.7;margin-top:14px;text-align:center"></div>
+        <p class="fine center" id="skWarn" style="display:none;margin-top:10px;color:var(--bad)">Secret key for your PUBLIC account only · anyone with it controls those public funds · it does NOT expose your shielded balance · never share it</p>
+      </div>
+
+      <div class="rise" style="margin-top:26px"><button class="btn ghost" id="switchWalletBtn">Switch / add wallet</button></div>
+      <div class="rise" style="margin-top:10px"><button class="btn ghost" id="acctLockBtn">Lock</button></div>
+    </section>
+
+    <!-- LEDGER / ACTIVITY -->
+    <section class="screen" id="s-activity">
+      <div class="section-h rise" style="margin-top:18px"><span>Ledger</span><span>Private · only you</span></div>
+      <div class="rise" id="ledgerList"></div>
+    </section>
+  </div>
+
+  <div class="nav" id="nav">
+    <button data-go="home" class="on"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg>Home</button>
+    <button data-go="exchange"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 3l4 4-4 4M20 7H8M8 21l-4-4 4-4M4 17h12"/></svg>Swap</button>
+    <button data-go="earn"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8M21 7v5h-5"/></svg>Earn</button>
+    <button data-go="borrow"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Borrow</button>
+    <button data-go="bridge"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg>Bridge</button>
+    <button data-go="activity"><svg class="navic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h4l2 7 4-14 2 7h4"/></svg>Ledger</button>
+  </div>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true">
+    <div id="ovWork">
+      <div class="ov-title">Issuing a private draft</div>
+      <div class="ov-line"><span class="k" id="ovToK">To</span><span class="v" id="ovTo">veil1…</span></div>
+      <div class="ov-line"><span class="k" id="ovAmtK">Amount</span><span class="v" id="ovAmt">0 XLM</span></div>
+      <div class="ov-status" id="ovStatus" role="status" aria-live="polite">drawing up the instrument…</div>
+      <div class="ov-bar"><i></i></div>
+      <div id="ovErr" class="hide" style="margin-top:24px"></div>
+    </div>
+    <div id="ovDone" class="ov-done hide">
+      <svg class="crest" viewBox="0 0 100 100"><use href="#crest"/></svg>
+      <h2 id="ovDoneH">Sealed &amp; sent</h2>
+      <p class="fine" id="ovDoneMsg" style="margin-top:12px;line-height:1.9"></p>
+      <div style="height:26px"></div>
+      <button class="btn" id="ovClose">Done</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </div>
+
+<script src="./vendor/snarkjs.min.js"></script>
+<script src="./vendor/stellar-sdk.min.js"></script>
 <script src="./config.js?v=1"></script>
-<script src="https://cdn.jsdelivr.net/npm/snarkjs@0.7.5/build/snarkjs.min.js"></script>
-<script type="module" src="./app.js"></script>
+<script type="module" src="./veil-app.js?v=41"></script>
 </body>
 </html>
